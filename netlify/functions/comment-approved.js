@@ -6,7 +6,14 @@ export default async (req) => {
     return new Response('Invalid JSON body', { status: 400 });
   }
 
-  console.log('body received:', JSON.stringify(body));
+  // ─── Auth: only the admin panel may approve comments ─────────────
+  const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD;
+  if (!ADMIN_PASSWORD || body.password !== ADMIN_PASSWORD) {
+    return new Response(JSON.stringify({ error: 'Unauthorized' }), {
+      status: 401,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  }
 
   const data = body.data || body;
   const name = data?.name;
@@ -31,6 +38,9 @@ export default async (req) => {
   }
 
   const normalizedSlug = slug.toLowerCase();
+  if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(normalizedSlug)) {
+    return new Response('Invalid slug', { status: 400 });
+  }
   const filePath = `src/content/comments/${normalizedSlug}.json`;
   const apiUrl = `https://api.github.com/repos/${GITHUB_REPO}/contents/${filePath}`;
 
@@ -113,12 +123,24 @@ function markdownToHtml(md) {
   return html;
 }
 
-function formatInline(text) {
+function escapeHtml(text) {
   return text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function formatInline(text) {
+  // Escape first: comment HTML is rendered with set:html, so raw
+  // markup from a commenter must never survive into the page.
+  return escapeHtml(text)
     .replace(/`([^`]+)`/g, '<code>$1</code>')
     .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
     .replace(/\*([^*]+)\*/g, '<em>$1</em>')
-    .replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2">$1</a>');
+    .replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g,
+      '<a href="$2" rel="noopener noreferrer">$1</a>');
 }
 
 export const config = {
