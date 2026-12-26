@@ -47,8 +47,18 @@ jobs:
             # Extract title from frontmatter
             TITLE=$(grep '^title:' "$FILE" | head -1 | sed "s/^title: *['\"]*//" | sed "s/['\"] *$//")
 
-            # Extract slug from filename
-            SLUG=$(basename "$FILE" | sed 's/\.mdx\?$//')
+            # Skip drafts — they are not published, so no newsletter
+            if grep -q '^draft: *true' "$FILE"; then
+              echo "Skipping draft: $FILE"
+              continue
+            fi
+
+            # Extract slug from frontmatter (Astro uses it for the URL),
+            # falling back to the filename when there is none
+            SLUG=$(grep '^slug:' "$FILE" | head -1 | sed "s/^slug: *['\"]*//" | sed "s/['\"] *$//")
+            if [ -z "$SLUG" ]; then
+              SLUG=$(basename "$FILE" | sed 's/\.mdx\?$//')
+            fi
 
             # Extract first paragraph as excerpt (skip frontmatter)
             EXCERPT=$(awk '/^---/{p++; next} p==2{if(NF>0 && !/^import /){print; exit}}' "$FILE")
