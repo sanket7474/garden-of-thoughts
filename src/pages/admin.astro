@@ -526,7 +526,7 @@
           const approveRes = await fetch('/api/comment-approved', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ data: sub.data }),
+            body: JSON.stringify({ data: sub.data, password: sessionPassword }),
           });
           if (!approveRes.ok) throw new Error('GitHub push failed');
 
