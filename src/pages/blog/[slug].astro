@@ -11,7 +11,7 @@ const { note } = Astro.props;
 
 
 export async function getStaticPaths() {
-  const notes = await getCollection("posts");
+  const notes = await getCollection("posts", ({ data }) => !data.draft);
   return [
     ...notes.map((note) => ({
       params: { slug: note.id.replace(".md", "").replace(".mdx", "") },
